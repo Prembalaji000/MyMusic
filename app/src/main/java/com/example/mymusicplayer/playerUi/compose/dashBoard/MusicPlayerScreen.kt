@@ -49,6 +49,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SheetState
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextFieldDefaults
@@ -92,10 +93,17 @@ import com.example.mymusicplayer.playerUi.compose.AlbumShimmerComponent
 import com.example.mymusicplayer.playerUi.compose.MusicListShimmerComponent
 import com.example.mymusicplayer.playerUi.UiScreenState
 import com.example.mymusicplayer.playerUi.compose.playerScreen.PlayerTopBar
+import okhttp3.internal.wait
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Preview
 @Composable
 fun MusicPlayerScreenPreview(){
+
+    val sheetState = rememberModalBottomSheetState(
+        skipPartiallyExpanded = true
+    )
+
     MusicPlayerScreen(
         isLoading = true,
         audiusMusicList = null,
@@ -150,23 +158,47 @@ fun MusicPlayerScreen(
             tonalElevation = 8.dp,
             containerColor = Color(0xFFE8ECEF),
             content = {
-                Box(
+                Scaffold(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .fillMaxHeight(0.96f)
-                ){
-                    SearchScreen(
-                        searchValue = searchValue,
-                        onSearchValueEntered = onSearchValueEntered,
-                        onClose = {
-                            sheetState = false
-                        },
-                        isSearchLoader = isSearchLoader,
-                        searchAudiusList = searchAudiusList,
-                        onClickMusic = {
-                            onClickMusic(it, MusicListState.SEARCH_AUDIUS_LIST)
+                        .fillMaxHeight(0.96f),
+                    containerColor = Color.Transparent,
+                    bottomBar = {
+                        AnimatedVisibility(currentTrack != null) {
+                            PlayerComponent(
+                                musicName = currentTrack?.title,
+                                artiestName = currentTrack?.artistName,
+                                isPlaying = currentTrack?.isPlaying,
+                                coverImage = currentTrack?.artworkUrl,
+                                onPlayPauseClick = {
+                                    onClickMusic(currentTrack, trackState)
+                                },
+                                onClickPlayer = {
+                                    sheetState = false
+                                    onClickPlayer()
+                                }
+                            )
                         }
-                    )
+                    }
+                ) { paddingValues ->
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(paddingValues)
+                    ){
+                        SearchScreen(
+                            searchValue = searchValue,
+                            onSearchValueEntered = onSearchValueEntered,
+                            onClose = {
+                                sheetState = false
+                            },
+                            isSearchLoader = isSearchLoader,
+                            searchAudiusList = searchAudiusList,
+                            onClickMusic = {
+                                onClickMusic(it, MusicListState.SEARCH_AUDIUS_LIST)
+                            }
+                        )
+                    }
                 }
             },
             onDismissRequest = {
@@ -286,90 +318,6 @@ fun MusicPlayerScreen(
             }
         }
     )
-    /*Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-
-        Icon(
-            imageVector = Icons.Default.MusicNote,
-            contentDescription = null,
-            modifier = Modifier.size(150.dp),
-            tint = MaterialTheme.colorScheme.primary
-        )
-
-        Spacer(modifier = Modifier.height(32.dp))
-
-        Text(
-            text = title.ifEmpty { "No Music Playing" },
-            style = MaterialTheme.typography.headlineSmall
-        )
-
-        Text(
-            text = artist,
-            style = MaterialTheme.typography.bodyMedium
-        )
-
-        Spacer(modifier = Modifier.height(32.dp))
-
-        Slider(
-            value = position.toFloat().coerceIn(
-                0f,
-                duration.toFloat().coerceAtLeast(1f)
-            ),
-            onValueChange = { newValue ->
-                onSeek(newValue.toLong())
-            },
-            valueRange = 0f..duration.toFloat().coerceAtLeast(1f),
-            enabled = duration > 0
-        )
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text(formatDuration(position))
-            Text(formatDuration(duration))
-        }
-
-        Spacer(modifier = Modifier.height(24.dp))
-
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(32.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-
-            IconButton(onClick = onPreviousClick) {
-                Icon(
-                    Icons.Default.SkipPrevious,
-                    contentDescription = "Previous",
-                    modifier = Modifier.size(36.dp)
-                )
-            }
-
-            IconButton(onClick = onPlayPauseClick) {
-                Icon(
-                    imageVector = if (isPlaying)
-                        Icons.Default.Pause
-                    else
-                        Icons.Default.PlayArrow,
-                    contentDescription = "Play Pause",
-                    modifier = Modifier.size(56.dp)
-                )
-            }
-
-            IconButton(onClick = onNextClick) {
-                Icon(
-                    Icons.Default.SkipNext,
-                    contentDescription = "Next",
-                    modifier = Modifier.size(36.dp)
-                )
-            }
-        }
-    }*/
 }
 
 fun formatDuration(duration: Long?): String {
@@ -435,7 +383,7 @@ fun MusicListComponent(
                     modifier = Modifier
                         .clip(CircleShape)
                         .then(
-                            if (isPlaying){
+                            if (isPlaying) {
                                 Modifier.background(gradient)
                             } else {
                                 Modifier.border(
@@ -696,7 +644,7 @@ fun PlayerComponent(
                 modifier = Modifier
                     .clip(CircleShape)
                     .then(
-                        if (isPlaying == true){
+                        if (isPlaying == true) {
                             Modifier.background(gradient)
                         } else {
                             Modifier.border(
@@ -814,7 +762,7 @@ fun PopularAlbumComponent(
                 interactionSource = remember { MutableInteractionSource() }
             )
             .then(
-                if (!isLoading){
+                if (!isLoading) {
                     Modifier
                         .shadow(6.dp, RoundedCornerShape(8.dp))
                         .clip(RoundedCornerShape(8.dp))
